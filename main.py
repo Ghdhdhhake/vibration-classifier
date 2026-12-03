@@ -230,6 +230,14 @@ def classify(t, v):
         for k in range(ko-1, -1, -1):
             if sm[k] < level: a = tc[k]; break
         return 0.5*(a+tc[ko]) if a is not None else tc[ko]
+    def midpoint3(level, ko):
+        # same midpoint, but on the sharper sm3 curve: for a spike the
+        # 9-reading smoother lags the leading edge and pulls the onset early
+        if ko is None: return tc[0]
+        a = None
+        for k in range(ko-1, -1, -1):
+            if sm3[k] < level: a = tc[k]; break
+        return 0.5*(a+tc[ko]) if a is not None else tc[ko]
     def confirmed(onset):
         pre = [i for i in active if t[i] < onset-1e-9]
         post = [k for k in range(m) if tc[k] >= onset-1e-9]
@@ -291,7 +299,7 @@ def classify(t, v):
             for k in range(m):
                 if sm3[k] >= lvl_o and median(sm3[k:min(m, k+7)]) >= lvl_o:
                     ko = k; break
-            label = "spike_recovery"; onset = midpoint(lvl_o, ko)
+            label = "spike_recovery"; onset = midpoint3(lvl_o, ko)
     # ---- rise vs step ----
     if label is None and D_end >= T:
         # level at 25% of the way from onset-region to end vs Lend
