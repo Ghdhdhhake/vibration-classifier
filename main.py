@@ -166,12 +166,14 @@ def classify(t, v):
     w5 = 5 if m >= 15 else 3
     h5 = w5//2
     sm5 = [median(y[max(0,k-h5):min(m,k+h5+1)]) for k in range(m)]
+    # sm3: a sharper level curve, so a spike only 3 readings wide survives
+    sm3 = [median(y[max(0,k-1):min(m,k+2)]) for k in range(m)]
     res = sorted(abs(y[k]-sm[k]) for k in range(m))
     sigma = max(1.4826*res[m//2], 0.02)
     q40 = max(6, int(0.40*m))
     Lstart = pct(sm[:q40], 0.25)
     Lend = median(sm[-max(6, m//4):])
-    P = max(sm5) if m else max(y)
+    P = max(max(sm5), max(sm3)) if m else max(y)
     D_end = Lend - Lstart; D_peak = P - Lstart
     sig_eff = sigma/math.sqrt(w)
     T = max(0.12, 5.0*sig_eff)
@@ -264,14 +266,14 @@ def classify(t, v):
         return ("no_change", None)
     # ---- spike? ----
     label = None; onset = None
-    if D_peak >= T and D_end < 0.7*D_peak:
+    if D_peak >= max(T, 0.20) and D_end < 0.7*D_peak:
         lvl = Lstart + 0.4*D_peak
         best = (0.0, 0, 0, 0); k = 0
         while k < m:
-            if sm5[k] >= lvl:
+            if sm3[k] >= lvl:
                 j = k
-                while j+1 < m and sm5[j+1] >= lvl: j += 1
-                elev = median(sm5[k:j+1]) - Lstart
+                while j+1 < m and sm3[j+1] >= lvl: j += 1
+                elev = median(sm3[k:j+1]) - Lstart
                 score = elev*(j-k+1)
                 if score > best[0]: best = (score, j-k+1, k, j)
                 k = j+1
@@ -280,12 +282,15 @@ def classify(t, v):
         span_elev = tc[k1]-tc[k0] if cnt > 0 else 0.0
         recovered = False
         if cnt > 0:
-            after = [sm5[k] for k in range(k1+1, m)]
+            after = [sm3[k] for k in range(k1+1, m)]
             rec = [x for x in after if x < Lstart + 0.5*D_peak]
             recovered = len(rec) >= 5
         if cnt >= 3 and span_elev >= 1.0 and recovered:
             lvl_o = Lstart + 0.3*D_peak
-            ko = sustained_cross(lvl_o)
+            ko = None
+            for k in range(m):
+                if sm3[k] >= lvl_o and median(sm3[k:min(m, k+7)]) >= lvl_o:
+                    ko = k; break
             label = "spike_recovery"; onset = midpoint(lvl_o, ko)
     # ---- rise vs step ----
     if label is None and D_end >= T:
